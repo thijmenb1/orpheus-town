@@ -1,0 +1,17 @@
+Screen {
+    layout: horizontal;
+}
+
+#town-canvas {
+    width: 72%;
+    height: 100%;
+    border: heavy green;
+    padding: 1;
+}
+
+#sidebar {
+    width: 28%;
+    height: 100%;
+    border: heavy cyan;
+    padding: 1;
+}
