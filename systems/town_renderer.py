@@ -1,27 +1,32 @@
 from assets.sprites import buildings
-from systems.telemetry import get_system_processes
 
 building_width = 16
 
-def render_buildings(processes: list) -> str:
+def render_buildings(processes: list, selected_index: int = 0, max_visible: int = 5) -> str:
+    if not processes:
+            return "This district is empty. No processes are running."
+
     all_buildings = []
     max_threads = max(p["num_threads"] for p in processes)
+    start = max(0, min(selected_index - max_visible // 2, len(processes) - max_visible))
+    visible_processes = processes[start:start + max_visible]
 
-    for p in processes:
+    for i, p in enumerate(visible_processes):
         if p["building_type"] not in buildings:
             continue
-        
+
         building = []
         p["height"] = max(2, min(10, round((p["num_threads"] / max_threads) * 10)))
 
-        
-        if p["building_type"] in buildings:
-            sprite = buildings[p["building_type"]]
+        if start + i == selected_index:
+            building.append("       \\/       ")
+            building.append(" " * building_width)
 
-            building.append(sprite["roof"])
-            for i in range(p["height"] - 2):
-                building.append(sprite["floor"])
-            building.append(sprite["ground"])
+        sprite = buildings[p["building_type"]]
+        building.append(sprite["roof"])
+        for _ in range(p["height"] - 2):
+            building.append(sprite["floor"])
+        building.append(sprite["ground"])
 
         all_buildings.append(building)
 
@@ -32,9 +37,6 @@ def render_buildings(processes: list) -> str:
 
     skyline_rows = ["  ".join(row) for row in zip(*all_buildings)]
     sidewalk = "=" * len(skyline_rows[0])
-    building_names = "  ".join(p["name"].center(building_width) for p in processes)
+    building_names = "  ".join(p["name"][:14].center(building_width) for p in visible_processes)
 
     return "\n".join(skyline_rows) + "\n" + sidewalk + "\n" + building_names
-
-if __name__ == "__main__":
-    print(render_buildings(get_system_processes()))
