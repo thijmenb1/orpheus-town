@@ -7,6 +7,7 @@ Screen {
     height: 100%;
     border: heavy green;
     padding: 1;
+    content-align: center middle;
 }
 
 #sidebar {
