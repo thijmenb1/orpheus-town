@@ -1,7 +1,15 @@
 import time
 import psutil
+import pythoncom
+import wmi
+import win32pdh
+import gc
 
 _process_cache = {}
+_gpu_static_cache = []
+_pdh_query = None
+_gpu_vram_counter = None
+_gpu_util_counter = None
 
 def get_system_stats() -> dict:
     cpu_percent = psutil.cpu_percent()
@@ -101,3 +109,56 @@ def classify_district(processes: list) -> dict:
             continue
 
     return districts
+
+
+def get_gpu_stats():
+    global _gpu_static_cache
+    if _gpu_static_cache == []:
+        pythoncom.CoInitialize()
+        c = None
+        gpu = None
+        try:
+            c = wmi.WMI()
+            for gpu in c.Win32_VideoController():                
+                _gpu_static_cache.append({"name": gpu.Name, "driver": gpu.DriverVersion, "vram_total_gb": max(0.0, round((gpu.AdapterRAM or 0) / (1024**3), 1))})
+
+        except Exception:
+            _gpu_static_cache.append({"name": "Unknown GPU", "driver": "N/A", "vram_total_gb": 0.0})
+
+        finally:
+            c = None
+            gpu = None
+            gc.collect()
+            pythoncom.CoUninitialize()
+
+    global _pdh_query, _gpu_util_counter, _gpu_vram_counter
+    if _pdh_query is None:
+        try:
+            _pdh_query = win32pdh.OpenQuery()
+            _gpu_util_counter = win32pdh.AddEnglishCounter(_pdh_query, r"\GPU Engine(*)\Utilization Percentage")
+            _gpu_vram_counter = win32pdh.AddEnglishCounter(_pdh_query, r"\GPU Adapter Memory(*)\Dedicated Usage")
+            win32pdh.CollectQueryData(_pdh_query)
+            
+        except Exception:
+            _pdh_query = None
+
+    gpu_percent = 0.0
+    vram_used_gb = 0.0
+
+    if _pdh_query is not None:
+        try:
+            win32pdh.CollectQueryData(_pdh_query)
+
+            util_values = win32pdh.GetFormattedCounterArray(
+                _gpu_util_counter, win32pdh.PDH_FMT_DOUBLE
+            )
+            gpu_percent = min(100.0, round(sum(util_values.values()), 1))
+
+            vram_values = win32pdh.GetFormattedCounterArray(
+                _gpu_vram_counter, win32pdh.PDH_FMT_DOUBLE
+            )
+            vram_used_gb = round(sum(vram_values.values()) / (1024**3), 2)
+        except Exception:
+            pass
+
+    return {"gpus": _gpu_static_cache, "gpu_percent": gpu_percent, "vram_used_gb": vram_used_gb}

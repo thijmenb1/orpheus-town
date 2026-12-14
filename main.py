@@ -6,7 +6,7 @@ from textual import work
 from rich.text import Text
 
 from systems.town_renderer import render_buildings
-from systems.telemetry import get_system_processes
+from systems.telemetry import get_system_processes, get_system_stats, get_gpu_stats
 class OrpheusTown(App):
     CSS_PATH = "town.tcss"
     BINDINGS = [
@@ -17,14 +17,14 @@ class OrpheusTown(App):
         ("down", "change_district_down", "Change District Down"),
     ]
 
-    orpheus_x = 0
-    frame = 0
-    commits = 0
     selected_index = 0
     district = "downtown"
     districts = ["downtown", "industrial", "suburbs", "utilities"]
     all_districts = {"downtown": [], "industrial": [], "suburbs": [], "utilities": []}
     town = all_districts[district]
+
+    system_stats = {}
+    gpu_stats = {}
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -71,15 +71,37 @@ class OrpheusTown(App):
             sidebar.append(f"  PIDS: {str(len(selected_process['pids']))} active (main: {selected_process['pids'][0]})\n", style="bold yellow")
             sidebar.append(f"  Threads: {selected_process['num_threads']}\n", style="bold yellow")
             sidebar.append(f"  CPU%: {selected_process['cpu_percent']}\n", style="bold yellow")
-            sidebar.append(f"  Memory (MB): {selected_process['memory_info']}\n", style="bold yellow")
+            sidebar.append(f"  Memory: {selected_process['memory_info']}MB\n", style="bold yellow")
         else:
             sidebar.append("  No processes running in this district.\n", style="bold red")
+
+        if self.system_stats != {}:
+            sidebar.append(f"\nSystem Stats: \n", style="bold cyan")
+            sidebar.append(f"  CPU%: {self.system_stats["cpu_percent"]}%\n", style="bold yellow")
+            sidebar.append(f"  CPU: {round(self.system_stats["cpu_freq"].current / 1000, 1) if self.system_stats['cpu_freq'] else 0.0}GHz\n", style="bold yellow")
+            sidebar.append(f"  RAM%: {self.system_stats["ram_percent"]}%\n", style="bold yellow")
+            sidebar.append(f"  RAM: {round(self.system_stats["ram_used"] / (1024**3), 1)}GB/{round(self.system_stats["ram_total"] / (1024**3), 1)}GB\n", style="bold yellow")
+            sidebar.append(f"  Disk%: {self.system_stats["disk_percent"]}\n", style="bold yellow")
+            sidebar.append(f"  IO:\n", style="bold yellow")
+            sidebar.append(f"    IN: {round(self.system_stats["net_io"].bytes_recv / (1024**3), 1)}GB | {self.system_stats["net_io"].packets_recv} Packets | {self.system_stats["net_io"].errin} ERR | {self.system_stats["net_io"].dropin} Drops\n    OUT: {round(self.system_stats["net_io"].bytes_sent/ (1024**3), 1)}GB | {self.system_stats["net_io"].packets_sent} Packets | {self.system_stats["net_io"].errout} ERR | {self.system_stats["net_io"].dropout} Drops\n", style="bold red")
+        if self.gpu_stats != {}:
+            sidebar.append("\nGPU:\n", style="bold cyan")
+            for i, g in enumerate(self.gpu_stats["gpus"]):
+                sidebar.append(f"  GPU {i}: {g['name']}\n", style="bold yellow")
+                vram_str = f" | VRAM Total: {g['vram_total_gb']}GB" if g["vram_total_gb"] > 0 else ""
+                sidebar.append(f"    Driver: {g['driver']}{vram_str}\n", style="yellow")
+            sidebar.append(f"  Utilization: {self.gpu_stats['gpu_percent']}%\n", style="bold red")
+            sidebar.append(f"  VRAM Used:   {self.gpu_stats['vram_used_gb']}GB\n", style="bold red")
+            
+            
 
         self.query_one("#sidebar", Static).update(sidebar)
 
     @work(thread=True, exclusive=True)
     def telemetry_tick(self) -> None:
         self.all_districts = get_system_processes()
+        self.system_stats = get_system_stats()
+        self.gpu_stats = get_gpu_stats()
     
     def action_move_left(self) -> None:
         if self.selected_index > 0:
