@@ -29,4 +29,4 @@ A terminal-based system monitor that turns your running Windows processes into a
 
 ## Quick Start
 
-Download it from release: 
+Download it from release: https://github.com/thijmenb1/orpheus-town/releases/tag/v1.0.0
