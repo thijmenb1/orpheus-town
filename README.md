@@ -2,6 +2,8 @@
 
 A terminal-based system monitor that turns your running Windows processes into an interactive ASCII city skyline.
 
+<img width="2541" height="870" alt="{33111553-A1FE-4B75-80E8-247824B25AA2}" src="https://github.com/user-attachments/assets/d8133ac5-01f6-40ea-aad8-9d601508c038" />
+
 ## Features
 
 - **Process City Skyline:** Groups running applications and renders each one as an ASCII building scaled by thread count.
